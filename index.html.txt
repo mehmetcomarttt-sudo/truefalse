@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Doğruluk mu Cesaret mi? - Uç Nokta Versiyon</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Özelleştirilmiş Oyun Fontu */
+        @import url('https://fonts.googleapis.com/css2?family=Audiowide&display=swap');
+
+        :root {
+            --primary-color: #f59e0b; /* Amber/Altın Sarısı */
+            --secondary-color: #ef4444; /* Kırmızı */
+            --bg-dark: #1f2937; /* Koyu Gri/Mavi */
+            --bg-light: #374151;
+            --text-neon: #a8dadc; /* Açık Mavi Neon */
+        }
+
+        body {
+            font-family: 'Audiowide', sans-serif;
+            background-color: var(--bg-dark);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* Neon Etkili Butonlar */
+        .neon-button {
+            border: 2px solid var(--primary-color);
+            box-shadow: 0 0 5px var(--primary-color), 0 0 10px var(--primary-color), 0 0 20px rgba(245, 158, 11, 0.5);
+            transition: all 0.3s ease-in-out;
+            text-shadow: 0 0 5px var(--primary-color);
+            background-color: rgba(245, 158, 11, 0.1);
+        }
+
+        .neon-button:hover:not(:disabled) {
+            background-color: var(--primary-color);
+            color: var(--bg-dark);
+            box-shadow: 0 0 10px var(--primary-color), 0 0 40px var(--primary-color), 0 0 80px var(--primary-color);
+        }
+
+        .neon-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Neon Başlık */
+        .neon-title {
+            color: var(--text-neon);
+            text-shadow: 0 0 7px var(--text-neon), 0 0 10px var(--text-neon);
+        }
+
+        /* Dönen Sembol Konteyneri */
+        .bottle-container {
+            width: 150px;
+            height: 150px;
+            margin: 40px auto;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        /* Kombine Sembol */
+        .combined-symbol {
+            width: 100%;
+            height: 100%;
+            transition: transform 1.5s ease-out; /* HIZLI DÖNÜŞ İÇİN 1.5s */
+            transform: rotate(0deg);
+            color: #ccc;
+        }
+
+        /* Oyuncu Kartları */
+        .player-card {
+            border: 1px solid var(--primary-color);
+            background-color: var(--bg-light);
+            box-shadow: 0 0 5px rgba(245, 158, 11, 0.2);
+            transition: all 0.3s ease-in-out;
+        }
+
+        .player-card.active-soru {
+            border-color: var(--text-neon);
+            box-shadow: 0 0 10px var(--text-neon), 0 0 30px rgba(168, 218, 220, 0.5);
+            transform: scale(1.05);
+            background-color: rgba(168, 218, 220, 0.1);
+        }
+        
+        .player-card.active-cevap {
+            border-color: var(--secondary-color);
+            box-shadow: 0 0 10px var(--secondary-color), 0 0 30px rgba(239, 68, 68, 0.5);
+            transform: scale(1.05);
+            background-color: rgba(239, 68, 68, 0.1);
+        }
+
+        /* Modal Arka Planı */
+        .modal-overlay {
+            background-color: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(5px);
+        }
+
+        /* Scrollbar Gizleme */
+        .overflow-y-scroll::-webkit-scrollbar {
+            display: none;
+        }
+        .overflow-y-scroll {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+    </style>
+</head>
+<body class="selection:bg-yellow-400 selection:text-gray-900">
+
+    <div id="app" class="w-full max-w-4xl mx-auto p-4 md:p-8 bg-gray-800 rounded-xl shadow-2xl border-2 border-yellow-500">
+
+        <!-- Başlık -->
+        <h1 class="text-3xl md:text-5xl text-center mb-8 neon-title">
+            DOĞRULUK MU CESARET Mİ?
+        </h1>
+
+        <!-- Kurulum Ekranı -->
+        <div id="setup-screen" class="space-y-6">
+            <h2 class="text-2xl neon-title text-center">Oyuncu Ekle ve Seviye Seç</h2>
+
+            <!-- Oyuncu Girişi -->
+            <div id="player-inputs" class="space-y-3 p-4 rounded-lg bg-gray-700">
+                <label class="block text-lg font-bold">Oyuncular:</label>
+                <!-- Başlangıçta 2 oyuncu alanı -->
+                <input type="text" placeholder="Oyuncu 1 Adı" class="player-name-input w-full p-3 rounded bg-gray-600 text-white border border-yellow-500 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                <input type="text" placeholder="Oyuncu 2 Adı" class="player-name-input w-full p-3 rounded bg-gray-600 text-white border border-yellow-500 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+            </div>
+
+            <button onclick="addPlayerInput()" class="w-full neon-button py-3 px-6 rounded-lg text-lg font-bold">
+                + Oyuncu Ekle
+            </button>
+
+            <!-- Seviye Seçimi -->
+            <div class="space-y-2">
+                <label class="block text-lg font-bold neon-title">Oyun Seviyesi:</label>
+                <div class="flex space-x-4">
+                    <button id="level-makara" data-level="makara" class="level-button flex-1 neon-button py-3 px-6 rounded-lg text-lg font-bold border-2 border-yellow-500 bg-yellow-900/30">
+                        Makara (Eğlencelik)
+                    </button>
+                    <button id="level-hard-makara" data-level="hard-makara" class="level-button flex-1 neon-button py-3 px-6 rounded-lg text-lg font-bold border-2 border-gray-500">
+                        Uç Nokta (Yetişkin Temalı)
+                    </button>
+                </div>
+            </div>
+
+            <button onclick="startGame()" id="start-button" class="w-full neon-button py-4 px-6 rounded-lg text-xl font-extrabold bg-red-600/50 border-red-500 mt-6" disabled>
+                Oyunu Başlat (En az 2 oyuncu gerekli)
+            </button>
+        </div>
+
+        <!-- Oyun Ekranı -->
+        <div id="game-screen" class="hidden">
+            
+            <div class="flex flex-col md:flex-row justify-between mb-8 space-y-4 md:space-y-0">
+                <button onclick="showRestartModal()" class="neon-button py-2 px-4 rounded-lg text-sm">
+                    Oyunu Sıfırla
+                </button>
+                <div class="text-lg font-bold text-center neon-title">
+                    Seviye: <span id="current-level" class="text-red-400"></span>
+                </div>
+            </div>
+
+            <!-- Oyuncular ve Şişe Alanı -->
+            <div class="flex flex-col items-center">
+                
+                <!-- Şişe/Sembol Konteyneri -->
+                <div class="bottle-container">
+                    <!-- Erkek (Mars) ve Kadın (Venüs) Sembollerinin Kombinasyonu -->
+                    <svg id="bottle-svg" class="combined-symbol" viewBox="0 0 100 100" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                        <!-- Çember (Kadın Sembolü - Venüs) -->
+                        <circle cx="50" cy="40" r="30" stroke="#FFD700" stroke-width="6" fill="none"/>
+                        <!-- Artı İşareti (Kadın Sembolü - Venüs) -->
+                        <line x1="50" y1="70" x2="50" y2="90" stroke="#FFD700" stroke-width="6" stroke-linecap="round"/>
+                        <line x1="40" y1="80" x2="60" y2="80" stroke="#FFD700" stroke-width="6" stroke-linecap="round"/>
+                        <!-- Ok (Erkek Sembolü - Mars) - İşaretçi -->
+                        <line x1="50" y1="10" x2="50" y2="-5" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/>
+                        <line x1="50" y1="-5" x2="60" y2="5" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/>
+                        <line x1="50" y1="-5" x2="40" y2="5" stroke="#ef4444" stroke-width="6" stroke-linecap="round"/>
+                    </svg>
+                </div>
+
+                <button onclick="spinBottle()" id="spin-button" class="neon-button py-3 px-8 rounded-full text-xl font-extrabold bg-green-500/20 border-green-400 mb-8 transition transform hover:scale-105">
+                    İŞARETÇİYİ ÇEVİR
+                </button>
+            </div>
+
+            <!-- Oyuncu Listesi ve Skor Tablosu -->
+            <div id="player-scoreboard" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mt-8">
+                <!-- Oyuncu Kartları buraya JS ile eklenecek -->
+            </div>
+
+            <!-- Geçerli Eylem Özeti -->
+            <div id="current-action" class="mt-8 p-4 bg-gray-700 rounded-lg text-center hidden">
+                <p id="action-text" class="text-xl neon-title"></p>
+            </div>
+        </div>
+
+        <!-- Modal: Soru/Görev Seçimi ve Puanlama -->
+        <div id="action-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal-overlay">
+            <div class="bg-gray-800 p-6 md:p-10 rounded-xl max-w-lg w-full border-4 border-red-500 shadow-2xl space-y-4">
+                <h3 class="text-3xl text-center neon-title" id="modal-title"></h3>
+                
+                <p id="modal-players" class="text-center text-xl font-bold"></p>
+                
+                <!-- Soru Seçimi (Soruyu Soran Kişi için) -->
+                <div id="choice-section" class="space-y-4">
+                    <p class="text-lg text-center">Ne soruyorsun?</p>
+                    <div class="flex space-x-4">
+                        <button id="choice-truth" onclick="selectQuestionType('doğruluk')" class="flex-1 neon-button py-3 px-6 rounded-lg font-bold border-yellow-500">
+                            DOĞRULUK
+                        </button>
+                        <button id="choice-dare" onclick="selectQuestionType('cesaret')" class="flex-1 neon-button py-3 px-6 rounded-lg font-bold border-red-500">
+                            CESARET
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Görev/Soru Görüntüleme (Cevaplayacak Kişi için) -->
+                <div id="question-section" class="hidden space-y-4">
+                    <p class="text-lg font-bold text-center neon-title">GÖREVİN/SORUN:</p>
+                    <div class="p-4 bg-gray-900 rounded-lg border border-red-400">
+                        <p id="question-text" class="text-xl text-center text-red-300"></p>
+                    </div>
+                </div>
+
+                <!-- Puanlama Kısmı -->
+                <div id="score-section" class="hidden space-y-4">
+                    <p class="text-lg font-bold text-center neon-title">PUANLA:</p>
+                    <div class="flex items-center space-x-3">
+                        <input type="number" id="score-input" value="1" min="-10" max="10" class="w-24 p-2 text-center rounded bg-gray-600 text-white border border-yellow-500 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                        <span class="text-lg">puan ver! (Pozitif, 0, veya Negatif)</span>
+                    </div>
+                    <button onclick="applyScore()" class="w-full neon-button py-3 px-6 rounded-lg font-bold bg-green-500/20 border-green-400">
+                        Puanı Uygula ve Devam Et
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal: Oyunu Sıfırla Onayı -->
+        <div id="restart-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center modal-overlay">
+            <div class="bg-gray-800 p-6 rounded-xl max-w-sm w-full border-4 border-yellow-500 shadow-2xl space-y-4">
+                <h3 class="text-xl text-center neon-title">Oyunu Sıfırlama Onayı</h3>
+                <p class="text-center">Mevcut skorlar ve oyuncular silinecek. Emin misiniz?</p>
+                <div class="flex justify-between space-x-4">
+                    <button onclick="hideRestartModal()" class="flex-1 neon-button py-2 px-4 rounded-lg font-bold bg-gray-600/50 border-gray-400">
+                        Vazgeç
+                    </button>
+                    <button onclick="resetGame()" class="flex-1 neon-button py-2 px-4 rounded-lg font-bold bg-red-600/50 border-red-500">
+                        EVET, Sıfırla
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Sabitler
+        const MAX_SPIN_DEGREES = 360 * 5 + 180; // 5 tam tur + rastgelelik
+        const SPINNER_DURATION = 1500; // HIZLI DÖNÜŞ İÇİN 1.5 saniye
+        const MIN_PLAYERS = 2;
+
+        // Statik Soru ve Görev Veri Havuzu (Güncellenmiş, Uç Nokta içeriği eklenmiştir)
+        const QUESTIONS = {
+            'makara': {
+                'doğruluk': [
+                    "Bugün masadaki bir oyuncuyu öpmek zorunda kalsaydın, kimi ve neden öperdin?",
+                    "Telefonunda neyi silmekten en çok korkuyorsun?",
+                    "Kimi en az çekici buluyorsun ve neden?",
+                    "Hayatında yaptığın en utanç verici 'aşk' hatası neydi?",
+                ],
+                'cesaret': [
+                    "Yanındaki oyuncuya 2 dakika boyunca masaj yap.",
+                    "Odada bulunan en garip objeyi al ve 1 dakika boyunca onunla konuş.",
+                    "Karşındaki oyuncunun sana 'Köpek' diye hitap etmesine izin ver.",
+                    "Sadece gözlerinle iletişim kurarak en az 3 oyuncuya iltifat et.",
+                ]
+            },
+            'hard-makara': { // Uç Nokta
+                'doğruluk': [
+                    "Şu anki ilişkin/partnerinle ilgili kimseye anlatmadığın en büyük endişen ne?",
+                    "Hiç bir oyuncunun sevgilisinden hoşlandın mı? Kim?",
+                    "Bir gecelik ilişki yaşayabileceğin, odadaki iki oyuncu kim olurdu?",
+                    "En gizli cinsel fantezin ne?",
+                    "Birinin hayatını değiştirecek bir sırrını ifşa etmen gerekseydi, ne olurdu?",
+                    "Hayatında kaç kişiyle öpüştün ve bunlardan en kötüsü kimdi?",
+                ],
+                'cesaret': [
+                    "Bir sonraki tur boyunca (sadece iç çamaşırınla) oyna.",
+                    "Yanındaki oyuncunun 30 saniye boyunca seni gıdıklamasına izin ver, gülmek yasak (ceza).",
+                    "Birine çok uzun ve garip bir mesaj gönder, mesajı buraya yüksek sesle oku.",
+                    "Odadan çık ve geri gelene kadar çıplak bir şey giy (örneğin sadece havlu).",
+                    "Bir oyuncuyu seç ve ona bir sırrını fısılda. O oyuncu sırrının yalan mı doğru mu olduğuna karar versin.",
+                    "Yanındaki oyuncuya sana dokunmanın sınırlarını öğret. Nasıl, nerede ve ne kadar hızlı dokunabileceğini göster.",
+                ]
+            }
+        };
+
+        // DOM Elementleri
+        const setupScreen = document.getElementById('setup-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const playerInputsDiv = document.getElementById('player-inputs');
+        const startButton = document.getElementById('start-button');
+        const playerScoringBoard = document.getElementById('player-scoreboard');
+        const currentLevelDisplay = document.getElementById('current-level');
+        const bottleSVG = document.getElementById('bottle-svg');
+        const spinButton = document.getElementById('spin-button');
+
+        // Modal Elementleri
+        const actionModal = document.getElementById('action-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalPlayers = document.getElementById('modal-players');
+        const choiceSection = document.getElementById('choice-section');
+        const questionSection = document.getElementById('question-section');
+        const questionText = document.getElementById('question-text');
+        const scoreSection = document.getElementById('score-section');
+        const scoreInput = document.getElementById('score-input');
+        const restartModal = document.getElementById('restart-modal');
+        
+        // Oyun Durumu Değişkenleri
+        let players = [];
+        let gameLevel = 'makara';
+        let isSpinning = false;
+        let currentPlayerIndex = 0; // Şişeyi çeviren (Soruyu Soran)
+        let targetPlayerIndex = -1; // Şişenin işaret ettiği (Cevaplayan)
+
+        // Başlangıçta 2 oyuncu input'u olduğundan butonu kontrol et
+        document.querySelectorAll('.player-name-input').forEach(input => {
+            input.addEventListener('input', checkStartButton);
+        });
+
+        document.querySelectorAll('.level-button').forEach(button => {
+            button.addEventListener('click', function() {
+                // Tüm butonlardan aktif stili kaldır
+                document.querySelectorAll('.level-button').forEach(btn => {
+                    btn.classList.remove('bg-yellow-900/30', 'border-yellow-500');
+                    btn.classList.add('border-gray-500');
+                });
+                // Tıklanan butona aktif stili ekle
+                this.classList.add('bg-yellow-900/30', 'border-yellow-500');
+                this.classList.remove('border-gray-500');
+                gameLevel = this.dataset.level;
+            });
+        });
+
+        // ------------------------------------
+        // SETUP EKRANI FONKSİYONLARI
+        // ------------------------------------
+
+        /**
+         * Yeni bir oyuncu adı giriş alanı ekler.
+         */
+        function addPlayerInput() {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = `Oyuncu ${playerInputsDiv.children.length + 1} Adı`;
+            input.className = 'player-name-input w-full p-3 rounded bg-gray-600 text-white border border-yellow-500 focus:outline-none focus:ring-2 focus:ring-yellow-400';
+            input.addEventListener('input', checkStartButton);
+            playerInputsDiv.appendChild(input);
+            checkStartButton();
+        }
+
+        /**
+         * Başlat butonunun aktiflik durumunu kontrol eder (en az 2 geçerli oyuncu adı).
+         */
+        function checkStartButton() {
+            const inputs = document.querySelectorAll('.player-name-input');
+            const validCount = Array.from(inputs).filter(input => input.value.trim() !== '').length;
+
+            if (validCount >= MIN_PLAYERS) {
+                startButton.disabled = false;
+                startButton.classList.remove('bg-red-600/50', 'border-red-500');
+                startButton.classList.add('bg-green-500/50', 'border-green-400');
+                startButton.textContent = 'Oyunu Başlat';
+            } else {
+                startButton.disabled = true;
+                startButton.classList.add('bg-red-600/50', 'border-red-500');
+                startButton.classList.remove('bg-green-500/50', 'border-green-400');
+                startButton.textContent = `Oyunu Başlat (En az ${MIN_PLAYERS} oyuncu gerekli)`;
+            }
+        }
+
+        /**
+         * Oyunu başlatır, oyuncu listesini oluşturur ve ekranı değiştirir.
+         */
+        function startGame() {
+            const inputs = document.querySelectorAll('.player-name-input');
+            players = Array.from(inputs)
+                .map(input => input.value.trim())
+                .filter(name => name.length > 0)
+                .map(name => ({
+                    name: name,
+                    score: 0,
+                }));
+
+            if (players.length < MIN_PLAYERS) {
+                // Kullanıcıya uyarı vermek yerine, butonda zaten gerekli uyarı var.
+                return;
+            }
+
+            // Ekranları değiştir
+            setupScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+
+            // Seviye bilgisini göster
+            currentLevelDisplay.textContent = gameLevel === 'makara' ? 'Makara (Eğlence)' : 'Uç Nokta (Yetişkin Temalı)';
+
+            // Skor tablosunu hazırla
+            renderScoreboard();
+
+            // İlk oyuncuyu rastgele seç
+            currentPlayerIndex = Math.floor(Math.random() * players.length);
+            highlightCurrentPlayer();
+
+            // İlk tur bilgisini göster
+            document.getElementById('current-action').classList.remove('hidden');
+            document.getElementById('action-text').textContent = `Sıra: ${players[currentPlayerIndex].name}, İşaretçiyi Çeviriyor...`;
+        }
+        
+        // ------------------------------------
+        // OYUN EKRANI FONKSİYONLARI
+        // ------------------------------------
+
+        /**
+         * Skor tablosunu DOM'a çizer.
+         */
+        function renderScoreboard() {
+            // Önce skorlara göre sıralama yap (Yüksekten düşüğe)
+            const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
+
+            playerScoringBoard.innerHTML = sortedPlayers.map((player, index) => `
+                <div id="player-${players.findIndex(p => p === player)}" class="player-card p-4 rounded-lg text-center">
+                    <p class="text-xl font-extrabold truncate">${player.name}</p>
+                    <p class="text-3xl font-bold ${player.score >= 0 ? 'text-green-400' : 'text-red-400'}" id="score-display-${players.findIndex(p => p === player)}">${player.score}</p>
+                    <p class="text-xs">PUAN</p>
+                </div>
+            `).join('');
+
+            // Vurgulamayı sıralı olmayan orijinal indexler üzerinden yap
+            highlightCurrentPlayer();
+        }
+
+        /**
+         * Aktif oyuncuları (soran ve cevaplayan) görsel olarak vurgular.
+         */
+        function highlightCurrentPlayer() {
+            // Önceki vurguları temizle
+            document.querySelectorAll('.player-card').forEach(card => {
+                card.classList.remove('active-soru', 'active-cevap');
+            });
+
+            // Soru soran oyuncuyu vurgula (Mavi Neon - active-soru)
+            const currentPlayerCard = document.getElementById(`player-${currentPlayerIndex}`);
+            if (currentPlayerCard) {
+                currentPlayerCard.classList.add('active-soru');
+            }
+
+            // İşaret edilen oyuncuyu (cevaplayan) vurgula (Kırmızı Neon - active-cevap)
+            const targetPlayerCard = document.getElementById(`player-${targetPlayerIndex}`);
+            if (targetPlayerCard && targetPlayerIndex !== currentPlayerIndex) {
+                targetPlayerCard.classList.add('active-cevap');
+            }
+        }
+
+        /**
+         * İşaretçiyi rastgele bir oyuncuya doğru çevirir.
+         */
+        function spinBottle() {
+            if (isSpinning) return;
+            isSpinning = true;
+            spinButton.disabled = true;
+            spinButton.textContent = 'Çevriliyor...';
+
+            const questioner = players[currentPlayerIndex];
+
+            // Kendisi hariç bir hedef oyuncu seç
+            let newTargetIndex;
+            if (players.length > 1) {
+                do {
+                    newTargetIndex = Math.floor(Math.random() * players.length);
+                } while (newTargetIndex === currentPlayerIndex);
+            } else {
+                 newTargetIndex = currentPlayerIndex; // Sadece 1 oyuncu varsa kendine sorar
+            }
+            
+            targetPlayerIndex = newTargetIndex;
+            const targetPlayer = players[targetPlayerIndex];
+
+            // Şişenin dönme açısını hesapla
+            const playersCount = players.length;
+            
+            // Oyuncuları dairesel bir düzende hayal ederek açı hesaplanır (360 derece içinde)
+            const anglePerPlayer = 360 / playersCount;
+            const targetAngle = targetPlayerIndex * anglePerPlayer + (anglePerPlayer / 2);
+
+            // Toplam dönme açısı (birden fazla tam tur + hedef açı + rastgele sapma)
+            const randomOffset = Math.random() * (anglePerPlayer - 10) + 5; 
+            const totalSpinAngle = MAX_SPIN_DEGREES + targetAngle + randomOffset;
+            
+            // CSS Transform ile HIZLI animasyonu başlat
+            bottleSVG.style.transition = `transform ${SPINNER_DURATION / 1000}s cubic-bezier(0.25, 0.1, 0.25, 1)`; // Cubic-bezier ile hızlı başlangıç ve yavaşlama
+            bottleSVG.style.transform = `rotate(${totalSpinAngle}deg)`;
+
+            // Oyuncu vurgularını temizle
+            highlightCurrentPlayer();
+
+            // Animasyon bitiminde modalı aç
+            setTimeout(() => {
+                isSpinning = false;
+                spinButton.disabled = false;
+                spinButton.textContent = 'İŞARETÇİYİ ÇEVİR';
+                
+                // Oyuncu vurgularını güncelle (Soruyu soran ve işaret edilen)
+                highlightCurrentPlayer();
+
+                // Modalı aç
+                openActionModal(questioner, targetPlayer);
+            }, SPINNER_DURATION + 100); // Animasyon süresinden biraz fazla bekle
+
+            document.getElementById('action-text').textContent = `${questioner.name} çevirdi! İşaretçi dönüyor...`;
+        }
+
+        /**
+         * Aksiyon modalını açar ve soran/cevaplayan oyuncu bilgisini gösterir.
+         * @param {object} questioner - Soruyu soran oyuncu
+         * @param {object} targetPlayer - Cevaplayacak oyuncu
+         */
+        function openActionModal(questioner, targetPlayer) {
+            modalTitle.textContent = 'Sıra Sende!';
+            modalPlayers.innerHTML = `<span class="text-red-400">${questioner.name}</span>, <span class="text-yellow-400">${targetPlayer.name}</span>'e soruyor.`;
+            
+            // Durumları sıfırla
+            choiceSection.classList.remove('hidden');
+            questionSection.classList.add('hidden');
+            scoreSection.classList.add('hidden');
+            
+            actionModal.classList.remove('hidden');
+
+            const isSelf = targetPlayerIndex === currentPlayerIndex;
+            document.getElementById('action-text').textContent = isSelf 
+                ? `${questioner.name} kendine soruyor! Şansına küs.` 
+                : `${questioner.name}, ${targetPlayer.name}'a soruyor.`;
+        }
+
+        /**
+         * Doğruluk veya Cesaret seçimini yaptıktan sonra soruyu gösterir.
+         * @param {string} type - 'doğruluk' veya 'cesaret'
+         */
+        function selectQuestionType(type) {
+            // Soru/Görev Seçimi
+            const questions = QUESTIONS[gameLevel][type];
+            const randomQuestion = questions[Math.floor(Math.random() * questions.length)];
+
+            choiceSection.classList.add('hidden');
+            questionSection.classList.remove('hidden');
+            scoreSection.classList.remove('hidden');
+            
+            questionText.textContent = `${type.toUpperCase()}: ${randomQuestion}`;
+            scoreInput.value = 1; // Varsayılan puanı 1 yap
+        }
+
+        /**
+         * Puanı uygular, skoru günceller ve sırayı bir sonraki oyuncuya geçirir.
+         */
+        function applyScore() {
+            const score = parseInt(scoreInput.value) || 0; // Geçerli sayı değilse 0 kabul et
+            
+            // Cevaplayan oyuncunun skorunu güncelle (targetPlayerIndex, oyuncunun orijinal players dizisindeki index'i)
+            const playerToUpdate = players.find(p => players.indexOf(p) === targetPlayerIndex);
+            if (playerToUpdate) {
+                playerToUpdate.score += score;
+            }
+
+            // Skor tablosunu güncelle
+            renderScoreboard(); 
+
+            // Modalı kapat
+            actionModal.classList.add('hidden');
+            
+            // Sırayı bir sonraki oyuncuya geçir
+            currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+            targetPlayerIndex = -1; // Cevaplayan vurgusunu kaldır
+            highlightCurrentPlayer(); // Yeni soran kişiyi vurgula
+
+            // Bir sonraki turun bilgisini göster
+            document.getElementById('action-text').textContent = `Sıra: ${players[currentPlayerIndex].name}, İşaretçiyi Çeviriyor...`;
+
+            // İşaretçi dönüşünü sıfırla (görsel olarak 0'a çek, bir sonraki spin için hazırla)
+             bottleSVG.style.transition = `transform 0.5s ease-out`;
+             bottleSVG.style.transform = `rotate(0deg)`;
+        }
+
+        // ------------------------------------
+        // SIFIRLAMA FONKSİYONLARI
+        // ------------------------------------
+
+        /**
+         * Sıfırlama onay modalını gösterir.
+         */
+        function showRestartModal() {
+            restartModal.classList.remove('hidden');
+        }
+
+        /**
+         * Sıfırlama onay modalını gizler.
+         */
+        function hideRestartModal() {
+            restartModal.classList.add('hidden');
+        }
+
+        /**
+         * Oyunu tamamen başlangıç ayarlarına sıfırlar.
+         */
+        function resetGame() {
+            // Değişkenleri sıfırla
+            players = [];
+            gameLevel = 'makara';
+            isSpinning = false;
+            currentPlayerIndex = 0;
+            targetPlayerIndex = -1;
+
+            // DOM'u temizle
+            playerInputsDiv.innerHTML = `
+                <input type="text" placeholder="Oyuncu 1 Adı" class="player-name-input w-full p-3 rounded bg-gray-600 text-white border border-yellow-500 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+                <input type="text" placeholder="Oyuncu 2 Adı" class="player-name-input w-full p-3 rounded bg-gray-600 text-white border border-yellow-500 focus:outline-none focus:ring-2 focus:ring-yellow-400">
+            `;
+            // Yeni inputlara event listener ekle
+            document.querySelectorAll('.player-name-input').forEach(input => {
+                input.addEventListener('input', checkStartButton);
+            });
+            
+            // Seviye butonlarını sıfırla
+            document.getElementById('level-makara').click(); // Varsayılan makara
+            
+            // Ekranları değiştir
+            gameScreen.classList.add('hidden');
+            setupScreen.classList.remove('hidden');
+            
+            // Buton durumunu kontrol et
+            checkStartButton();
+            hideRestartModal();
+            
+            // Şişe dönüşünü sıfırla
+            bottleSVG.style.transition = 'none';
+            bottleSVG.style.transform = 'rotate(0deg)';
+        }
+
+        // Sayfa yüklendiğinde başlangıç durumunu kontrol et
+        window.onload = function() {
+            checkStartButton();
+            document.getElementById('level-makara').click(); // Başlangıç seviyesini ayarla
+        };
+    </script>
+</body>
+</html>
